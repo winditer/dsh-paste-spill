@@ -338,7 +338,7 @@ node scripts/read-session.mjs ~/.dsh/sessions/<workspace>/session-<id> --users
 - **阈值一变就重新注册 userText 规则**。`UserTextDocument.prepare` 用 `this.rules !== rules` 判断要不要重算，规则对象不变、只改它闭包里的变量，已经求值过的消息会一直拿旧答案。所以 `setThresholds` 直接调用 `transcriptRuleRefresh`，dispose 旧规则再注册一个**新对象**；这段数组随之换新，缓存失活，而渲染器的 slot key 不变，视觉上无感。
 - **非法组合的处理分两层**：设置页在保存前拒绝（`spill <= fold` 禁用保存并提示），`normalizeThresholds` 只对手改配置兜底（`spill = fold + 1`）并写 `diag`。两层职责不同，别把 UI 该拦的事交给 clamp。
 
-设置页注册在 `settings.plugins.tab`（设置 → 插件 → 一张卡），由 `configForms` 的镜像订阅驱动；只有命名空间真的被服务时才注册，所以没配设置域的部署看不到任何痕迹。
+设置卡注册在 `plugins.bundle.config`（设置 → 插件 → 本插件的 bundle 页 → 一张卡），key 就是 profile 里的 bundle 名 `dsh-paste-spill`；dsh 0.3 起 `settings.plugins.tab` 与其所在的「内置插件」分区已被删除（升级指南 v0.2.2-rc.3）。卡片由 `configForms` 的镜像订阅驱动；只有命名空间真的被服务时才注册，所以没配设置域的部署看不到任何痕迹。
 
 ## 设计文档与计划
 

@@ -3778,13 +3778,11 @@ test("installThresholds binds the served entry and follows the form", () => {
   installThresholds(ctx);
   assert.equal(page.namespace, "paste-spill", "the form is addressed by the profile entry id");
   assert.deepEqual(thresholds(), { foldBytes: 7000, spillBytes: 80000 });
-  const entry = page.registered.find((candidate) => candidate.name === "settings.plugins.tab");
-  assert.ok(entry, "the page goes into Settings -> Plugins");
-  assert.equal(entry.id, "paste-spill");
-  assert.equal(entry.order, 60);
-  assert.equal(typeof entry.label, "function");
+  const entry = page.registered.find((candidate) => candidate.name === "plugins.bundle.config");
+  assert.ok(entry, "the card goes onto the bundle's page in Plugins");
+  assert.equal(entry.key, "dsh-paste-spill", "the card is addressed by the bundle name");
   assert.equal(entry.locale, "dsh-paste-spill");
-  assert.equal(typeof entry.inject().form.mutate, "function", "the page edits the bound form");
+  assert.equal(typeof entry.inject().scope.mutate, "function", "the card edits the bound form");
   // A host-side write reaches the router without a remount.
   fire();
   assert.deepEqual(thresholds(), { foldBytes: 7000, spillBytes: 80000 });
@@ -3813,13 +3811,15 @@ test("installThresholds matches a renamed entry id and degrades without the serv
 });
 
 test("the settings page shows the live pair and refuses an inverted one", () => {
-  const { bundle, render } = statefulRender("PasteSpillSettings", { t: (key) => key, form: null });
+  const { bundle, render } = statefulRender("PasteSpillSettings", { t: (key) => key, scope: null });
   const { setThresholds } = bundle.exports.__internals;
   setThresholds({ foldBytes: 8000, spillBytes: 90000 });
-  let tree = render({ t: (key) => key, form: null });
+  let tree = render({ t: (key) => key, scope: null });
+  assert.equal(findNode(tree, (node) => node.props !== null && node.props["data-dshps-settings-summary"] !== undefined), undefined, "the page view is the form, not the one-liner");
   const fold = () => findNode(tree, (node) => node.props !== null && node.props["data-dshps-threshold"] === "fold");
   const spill = () => findNode(tree, (node) => node.props !== null && node.props["data-dshps-threshold"] === "spill");
   assert.equal(fold().props.value, "8", "bytes are shown as KB");
+
   assert.equal(spill().props.value, "90");
   assert.equal(fold().type, "input");
   assert.equal(fold().props.min, 1);
@@ -3827,28 +3827,35 @@ test("the settings page shows the live pair and refuses an inverted one", () => 
 
   // Attachment threshold at or below the fold threshold: refused, not clamped.
   fold().props.onChange({ target: { value: "95" } });
-  tree = render({ t: (key) => key, form: null });
+  tree = render({ t: (key) => key, scope: null });
   assert.equal(findNode(tree, (node) => node.props !== null && node.props["data-dshps-settings-error"] === "settingsOrderError").type, "p");
   assert.equal(findNode(tree, (node) => node.props !== null && node.props["data-dshps-settings-save"] === "").props.disabled, true);
 
   // Back inside the range: the error clears and Save is usable again.
   spill().props.onChange({ target: { value: "120" } });
-  tree = render({ t: (key) => key, form: null });
+  tree = render({ t: (key) => key, scope: null });
   assert.equal(findNode(tree, (node) => node.props !== null && "data-dshps-settings-error" in node.props), undefined);
   assert.equal(findNode(tree, (node) => node.props !== null && node.props["data-dshps-settings-save"] === "").props.disabled, false);
+
+  // `summary` is the slot's other requested shape: one line, no inputs.
+  tree = render({ t: (key) => key, scope: null, view: "summary" });
+  const line = findNode(tree, (node) => node.props !== null && node.props["data-dshps-settings-summary"] !== undefined);
+  assert.equal(line.type, "p");
+  assert.deepEqual(line.children, ["settingsSummary"]);
+  assert.equal(findNode(tree, (node) => node.props !== null && node.props["data-dshps-threshold"] === "fold"), undefined);
 });
 
 test("saving writes both fields in ONE mutation and restoring defaults refills the boxes", () => {
-  const { bundle, render } = statefulRender("PasteSpillSettings", { t: (key) => key, form: null });
+  const { bundle, render } = statefulRender("PasteSpillSettings", { t: (key) => key, scope: null });
   const { setThresholds } = bundle.exports.__internals;
   setThresholds({ foldBytes: 4000, spillBytes: 50000 });
   const calls = [];
-  const form = { mutate: (ops) => { calls.push(ops); return Promise.resolve(true); } };
+  const scope = { mutate: (ops) => { calls.push(ops); return Promise.resolve(true); } };
   const t = (key) => key;
-  let tree = render({ t, form });
+  let tree = render({ t, scope });
   const fold = () => findNode(tree, (node) => node.props !== null && node.props["data-dshps-threshold"] === "fold");
   fold().props.onChange({ target: { value: "6" } });
-  tree = render({ t, form });
+  tree = render({ t, scope });
   findNode(tree, (node) => node.props !== null && node.props["data-dshps-settings-save"] === "").props.onClick();
   assert.deepEqual(calls, [
     [
@@ -3858,7 +3865,7 @@ test("saving writes both fields in ONE mutation and restoring defaults refills t
   ], "one mutate, so both fields share one revision");
 
   findNode(tree, (node) => node.props !== null && node.props["data-dshps-settings-reset"] === "").props.onClick();
-  tree = render({ t, form });
+  tree = render({ t, scope });
   assert.equal(fold().props.value, "4");
   assert.equal(findNode(tree, (node) => node.props !== null && node.props["data-dshps-threshold"] === "spill").props.value, "50");
 });

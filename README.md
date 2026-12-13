@@ -14,7 +14,7 @@ Inbound large-paste handling for the DeepSeek Harness composer: a **4–50 KB** 
 
 The two layers are independent and both measure the **pasted text**, not the draft: the fold layer changes what the composer looks like, the spill layer changes what the model receives. Pastes under the fold threshold are left entirely alone.
 
-Both thresholds are **configurable**: Settings → Plugins → **Paste folding**. Values are stored in the plugin's own config (persisted into the active profile's cordis patch, so they survive restarts and can also be edited by hand), and a change applies to new pastes immediately — no reload, and chips already in the composer are unaffected. The transcript card follows the fold threshold, so a paste behaves the same before and after it is sent. The page refuses an attachment threshold that is not above the fold threshold rather than silently rewriting it.
+Both thresholds are **configurable**: Settings → Plugins → **dsh-paste-spill** → the **Paste folding** card. Values are stored in the plugin's own config (persisted into the active profile's cordis patch, so they survive restarts and can also be edited by hand), and a change applies to new pastes immediately — no reload, and chips already in the composer are unaffected. The transcript card follows the fold threshold, so a paste behaves the same before and after it is sent. The card refuses an attachment threshold that is not above the fold threshold rather than silently rewriting it.
 
 ## The fold layer (4,000 – 50,000 bytes)
 
@@ -90,9 +90,9 @@ After install, the browser half is a page-level module: **refresh the page** (or
 
 ## Compatibility
 
-- Declared in `package.json` as `engines.dsh: ">=0.1.7-rc.2 <0.3.0-0"`, so dsh-market can state the requirement on the plugin card. Verified on DSH **0.1.7-rc.2** and **0.2.0-rc.2** (web and desktop).
+- Declared in `package.json` as `engines.dsh: "^0.3.0-rc.1"`, so dsh-market can state the requirement on the plugin card. Built for DSH **0.3.0-rc.1** (web and desktop); 0.2.x and older are no longer supported, because 0.3 removed the `settings.plugins.tab` slot the 0.4 page used and deprecated the projection read the host half used.
 - Web UI only (`dsh.client.platform: "web"`): the fold chip, the chip band and the attachment upload all live in the browser half. The host half runs anywhere the bundle loader does.
-- No stock package is patched or replaced. The plugin uses public extension points only: an `inputTriggers` source, the `conversation.input.overlay` slot, the existing attachment upload, and the `agent/inbox/inserted` / `agent/pre-step` session events.
+- No stock package is patched or replaced. The plugin uses public extension points only: an `inputTriggers` source, the `conversation.input.overlay` slot, the `plugins.bundle.config` slot for its card, the existing attachment upload, and the `agent/inbox/inserted` / `agent/pre-step` session events.
 
 ## How it works
 
@@ -117,7 +117,7 @@ The host half also exports a schemastery `Config` with the two thresholds marked
 
 ```sh
 npm install            # one dev dependency: @deepseek-ai/schemastery, for the Config schema tests
-node --test            # 136 tests: host half 21 (helpers 7 + plugin 10 + config 4), browser half 115
+node --test            # 139 tests: host half 24 (helpers 7 + plugin 13 + config 4), browser half 115
 ```
 
 - The plugin package **is** the repository root, which is what the market's `dsh.bundle` check reads.

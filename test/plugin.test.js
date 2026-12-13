@@ -14,6 +14,8 @@ function makeCtx(options = {}) {
   const boundary = options.boundary ?? { openTurnStartSeq: 5, lastTurn: 2 };
   const handlers = new Map();
   const appended = [];
+  const agents = "agents" in options ? options.agents : { turnBoundaryOf: () => boundary };
+  const projections = "projections" in options ? options.projections : { stateOf: () => boundary };
   const session = {
     header: { id: "sess-1" },
     append(type, data) {
@@ -36,11 +38,8 @@ function makeCtx(options = {}) {
         },
       };
     },
-    sessionProjections: {
-      stateOf() {
-        return boundary;
-      },
-    },
+    agents,
+    sessionProjections: projections,
   };
   const fire = async (name, payload, next = async () => ({ kind: "continue" })) => {
     const handler = handlers.get(name);
@@ -52,8 +51,56 @@ function makeCtx(options = {}) {
 
 const pastedMessage = (content) => ({ id: "m1", content });
 
-test("declares only sessionProjections as an injected service", () => {
-  assert.deepEqual(inject, ["sessionProjections"]);
+test("declares only agents as an injected service", () => {
+  assert.deepEqual(inject, ["agents"]);
+});
+
+test("the boundary comes from ctx.agents.turnBoundaryOf on a 0.3 host", async () => {
+  const { ctx, agent, appended, fire } = makeCtx({
+    agents: { turnBoundaryOf: () => ({ openTurnStartSeq: 7, lastTurn: 4 }) },
+    projections: { stateOf: () => ({ openTurnStartSeq: 1, lastTurn: 1 }) },
+  });
+  apply(ctx);
+  await fire("agent/inbox/inserted", {
+    agent,
+    message: pastedMessage([
+      { type: "file", attachment: { attachmentId: "sha256:0123456789abcdef", name: "pasted-text-1.txt", bytes: 60000 } },
+    ]),
+  });
+  await fire("agent/pre-step", { agent, signal: { aborted: false } });
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0].data.turn, 4, "the agents service wins over the deprecated projection read");
+});
+
+test("a host without the agents service falls back to the projection registry", async () => {
+  const { ctx, agent, appended, fire } = makeCtx({
+    agents: undefined,
+    projections: { stateOf: () => ({ openTurnStartSeq: 3, lastTurn: 6 }) },
+  });
+  apply(ctx);
+  await fire("agent/inbox/inserted", {
+    agent,
+    message: pastedMessage([
+      { type: "file", attachment: { attachmentId: "sha256:0123456789abcdef", name: "pasted-text-1.txt", bytes: 60000 } },
+    ]),
+  });
+  await fire("agent/pre-step", { agent, signal: { aborted: false } });
+  assert.equal(appended.length, 1);
+  assert.equal(appended[0].data.turn, 6);
+});
+
+test("a host with neither boundary source appends nothing and keeps the step", async () => {
+  const { ctx, agent, appended, fire } = makeCtx({ agents: undefined, projections: undefined });
+  apply(ctx);
+  await fire("agent/inbox/inserted", {
+    agent,
+    message: pastedMessage([
+      { type: "file", attachment: { attachmentId: "sha256:0123456789abcdef", name: "pasted-text-1.txt", bytes: 60000 } },
+    ]),
+  });
+  const decision = await fire("agent/pre-step", { agent, signal: { aborted: false } });
+  assert.deepEqual(decision, { kind: "continue" });
+  assert.deepEqual(appended, []);
 });
 
 test("inbox capture alone does not append to the session", async () => {

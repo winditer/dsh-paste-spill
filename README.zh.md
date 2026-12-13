@@ -14,7 +14,7 @@ DSH 输入框的**入站**大文本粘贴处理：**4–50 KB** 的粘贴折叠�
 
 两层相互独立，且都以**粘贴进来的那段文本**为基准（不是整篇草稿）：折叠层改的是输入框外观，转文件层改的是模型收到什么。小于折叠阈值的粘贴完全不做处理。
 
-两个阈值**可配置**：设置 → 插件 → **粘贴折叠**。值存在插件自己的配置里（持久化进当前 profile 的 cordis patch，重启不丢，也可以手改配置文件），改完对之后的粘贴立即生效——不用重载，输入框里已经折叠好的 chip 也不受影响。发送后的卡片跟折叠阈值走，所以同一段粘贴在发送前后行为一致。界面会拒绝"转文件阈值不高于折叠阈值"的组合，而不是偷偷改写它。
+两个阈值**可配置**：设置 → 插件 → **dsh-paste-spill** → **粘贴折叠**卡片。值存在插件自己的配置里（持久化进当前 profile 的 cordis patch，重启不丢，也可以手改配置文件），改完对之后的粘贴立即生效——不用重载，输入框里已经折叠好的 chip 也不受影响。发送后的卡片跟折叠阈值走，所以同一段粘贴在发送前后行为一致。界面会拒绝"转文件阈值不高于折叠阈值"的组合，而不是偷偷改写它。
 
 ## 折叠层（4,000 – 50,000 字节）
 
@@ -90,9 +90,9 @@ dsh plugin --profile web add github:winditer/dsh-paste-spill
 
 ## 兼容性
 
-- `package.json` 里声明 `engines.dsh: ">=0.1.7-rc.2 <0.3.0-0"`，dsh-market 因此能在插件卡上标出要求。已在 DSH **0.1.7-rc.2** 与 **0.2.0-rc.2**（web 与 desktop）上验证。
+- `package.json` 里声明 `engines.dsh: "^0.3.0-rc.1"`，dsh-market 因此能在插件卡上标出要求。面向 DSH **0.3.0-rc.1**（web 与 desktop）构建；不再支持 0.2.x 及更早版本，因为 0.3 删掉了 0.4 版设置页用的 `settings.plugins.tab` 槽位，也弃用了宿主半读取的投影接口。
 - 仅 Web UI（`dsh.client.platform: "web"`）：chip、chip 带、附件上传都在浏览器半；宿主半只要 bundle loader 能跑就行。
-- 不修改也不替换任何 stock 包。只用公开扩展点：`inputTriggers` source、`conversation.input.overlay` 槽位、既有附件上传，以及 `agent/inbox/inserted` / `agent/pre-step` 会话事件。
+- 不修改也不替换任何 stock 包。只用公开扩展点：`inputTriggers` source、`conversation.input.overlay` 槽位、设置卡的 `plugins.bundle.config` 槽位、既有附件上传，以及 `agent/inbox/inserted` / `agent/pre-step` 会话事件。
 
 ## 实现结构
 
@@ -117,7 +117,7 @@ dsh plugin --profile web add github:winditer/dsh-paste-spill
 
 ```sh
 npm install            # 唯一的开发依赖：@deepseek-ai/schemastery，供 Config schema 测试用
-node --test            # 136 个测试：宿主半 21（helpers 7 + plugin 10 + config 4）、浏览器半 115
+node --test            # 139 个测试：宿主半 24（helpers 7 + plugin 13 + config 4）、浏览器半 115
 ```
 
 - 插件包**就是**仓库根目录——市场的 `dsh.bundle` 检查读的就是根 `package.json`。
