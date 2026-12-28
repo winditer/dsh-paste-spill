@@ -896,8 +896,8 @@ test("reactToDraft uploads a spill-sized insertion", () => {
   const { reactToDraft, createSessionStore } = loadBundle().exports.__internals;
   const calls = { drafts: [], added: [], uploadListeners: 0 };
   const conversation = {
-    createDrafts(sessionId, files) {
-      calls.drafts.push({ sessionId, name: files[0].name });
+    createDrafts(sessionId, files, uploadImages) {
+      calls.drafts.push({ sessionId, name: files[0].name, uploadImages });
       return [{ id: "draft-1", kind: "file" }];
     },
     releaseDraftAttachments() {},
@@ -918,9 +918,35 @@ test("reactToDraft uploads a spill-sized insertion", () => {
     foldStore: createSessionStore(),
   });
   assert.equal(outcome, "file");
-  assert.deepEqual(calls.drafts, [{ sessionId: "sess-1", name: "pasted-text-1.txt" }]);
+  assert.deepEqual(calls.drafts, [{ sessionId: "sess-1", name: "pasted-text-1.txt", uploadImages: false }]);
   assert.deepEqual(calls.added, [["draft-1"]]);
   assert.equal(calls.uploadListeners, 1);
+});
+
+test("the spill upload passes DSH 0.4's required uploadImages argument explicitly", () => {
+  const { uploadPaste } = loadBundle().exports.__internals;
+  const calls = [];
+  const conversation = {
+    createDrafts(sessionId, files, uploadImages) {
+      calls.push({ sessionId, name: files[0].name, uploadImages });
+      return [{ id: "draft-1", kind: "file" }];
+    },
+    releaseDraftAttachments() {},
+    fileUploads: { subscribe: () => () => {}, getSnapshot: () => ({ "draft-1": { status: "ready" } }) },
+  };
+  const shell = { addAttachments: () => true, removeAttachment: () => true };
+  let ready = 0;
+  const started = uploadPaste({
+    conversation,
+    sessionId: "sess-1",
+    shell,
+    text: "x".repeat(60000),
+    index: 3,
+    onReady: () => { ready += 1; },
+  });
+  assert.equal(started, true);
+  assert.equal(ready, 1, "a ready upload settles immediately");
+  assert.deepEqual(calls, [{ sessionId: "sess-1", name: "pasted-text-3.txt", uploadImages: false }]);
 });
 
 test("reactToDraft falls back to inline when the composer refuses the attachment", () => {
@@ -2506,6 +2532,24 @@ test("a paste is attributed to the composer that received it, not to the selecte
   }
 });
 
+test("a composer card identifies its session through DSH 0.4's data-composer-session", () => {
+  const { composerSessionIdOf } = loadBundle().exports.__internals;
+  const cardOf = (attributes) => ({ getAttribute: (name) => attributes[name] ?? null });
+  assert.equal(
+    composerSessionIdOf(cardOf({ "data-composer-session": "stock-session" })),
+    "stock-session",
+    "stock's attribute is enough before our rail has stamped anything",
+  );
+  assert.equal(
+    composerSessionIdOf(cardOf({ "data-dshps-session": "own-session", "data-composer-session": "stock-session" })),
+    "own-session",
+    "our own stamp keeps precedence when both are present",
+  );
+  assert.equal(composerSessionIdOf(cardOf({ "data-dshps-session": "", "data-composer-session": "stock-session" })), "stock-session");
+  assert.equal(composerSessionIdOf(cardOf({})), undefined);
+  assert.equal(composerSessionIdOf(null), undefined);
+});
+
 // --- The reviewer's data-loss paths -------------------------------------------
 //
 // An adversarial review of this layer found four ways ordinary use could destroy or
@@ -3368,6 +3412,19 @@ test("the paste rule yields a candidate the user-text document accepts", () => {
   assert.equal(node.start, 0);
   assert.equal(node.end, 4200);
   assert.deepEqual(node.data, { bytes: 4200, lines: 1 });
+});
+
+test("the paste rule outranks DSH 0.4 stock user-text rules at the same start", () => {
+  const { pasteTextRule, createPasteTextRule } = loadBundle().exports.__internals;
+  // DSH 0.4 ui-conversation registers session references at order 10, the plugin
+  // manager registers @plugin references at order 20, and whitespace transforms at
+  // 1000+. The rule roster sorts ascending and keeps the first rule on a tie, so
+  // the paste card must sort before all of them to keep a pasted block intact.
+  assert.equal(pasteTextRule.order, 5);
+  assert.ok(pasteTextRule.order < 10, "ahead of the session-reference rule");
+  assert.ok(pasteTextRule.order < 20, "ahead of the plugin-reference rule");
+  assert.ok(pasteTextRule.order < 1000, "ahead of the whitespace transforms");
+  assert.equal(createPasteTextRule().order, 5, "a threshold refresh keeps the same priority");
 });
 
 test("PasteCard renders plain text on non-interactive surfaces", () => {

@@ -90,7 +90,7 @@ After install, the browser half is a page-level module: **refresh the page** (or
 
 ## Compatibility
 
-- Declared in `package.json` as `engines.dsh: "^0.3.0-rc.1"`, so dsh-market can state the requirement on the plugin card. Built for DSH **0.3.0-rc.1** (web and desktop); 0.2.x and older are no longer supported, because 0.3 removed the `settings.plugins.tab` slot the 0.4 page used and deprecated the projection read the host half used.
+- Declared in `package.json` as `engines.dsh: "^0.4.0-rc.1"`, so dsh-market can state the requirement on the plugin card. Built for DSH **0.4.0-rc.1** (web and desktop); 0.3.x and older are no longer supported. DSH 0.4 moved the `inputTriggers` service into `@deepseek-ai/dsh-client-input-trigger` (the client boot graph now names that package), made `createDrafts`'s `uploadImages` argument mandatory, and changed user-text rule priorities; the browser half adapts to all three. Its transcript card already sizes itself at `width: 100%`, so it does not depend on the two Conversation width variables 0.4 resets inside the message column.
 - Web UI only (`dsh.client.platform: "web"`): the fold chip, the chip band and the attachment upload all live in the browser half. The host half runs anywhere the bundle loader does.
 - No stock package is patched or replaced. The plugin uses public extension points only: an `inputTriggers` source, the `conversation.input.overlay` slot, the `plugins.bundle.config` slot for its card, the existing attachment upload, and the `agent/inbox/inserted` / `agent/pre-step` session events.
 
@@ -117,7 +117,7 @@ The host half also exports a schemastery `Config` with the two thresholds marked
 
 ```sh
 npm install            # one dev dependency: @deepseek-ai/schemastery, for the Config schema tests
-node --test            # 139 tests: host half 24 (helpers 7 + plugin 13 + config 4), browser half 115
+node --test            # 146 tests: host half 24 (helpers 7 + plugin 13 + config 4), manifest 4, browser half 118
 ```
 
 - The plugin package **is** the repository root, which is what the market's `dsh.bundle` check reads.

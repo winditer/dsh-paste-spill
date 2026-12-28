@@ -55,7 +55,7 @@ test("declares only agents as an injected service", () => {
   assert.deepEqual(inject, ["agents"]);
 });
 
-test("the boundary comes from ctx.agents.turnBoundaryOf on a 0.3 host", async () => {
+test("the boundary comes from ctx.agents.turnBoundaryOf on a 0.3+ host", async () => {
   const { ctx, agent, appended, fire } = makeCtx({
     agents: { turnBoundaryOf: () => ({ openTurnStartSeq: 7, lastTurn: 4 }) },
     projections: { stateOf: () => ({ openTurnStartSeq: 1, lastTurn: 1 }) },

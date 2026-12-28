@@ -90,7 +90,7 @@ dsh plugin --profile web add github:winditer/dsh-paste-spill
 
 ## 兼容性
 
-- `package.json` 里声明 `engines.dsh: "^0.3.0-rc.1"`，dsh-market 因此能在插件卡上标出要求。面向 DSH **0.3.0-rc.1**（web 与 desktop）构建；不再支持 0.2.x 及更早版本，因为 0.3 删掉了 0.4 版设置页用的 `settings.plugins.tab` 槽位，也弃用了宿主半读取的投影接口。
+- `package.json` 里声明 `engines.dsh: "^0.4.0-rc.1"`，dsh-market 因此能在插件卡上标出要求。面向 DSH **0.4.0-rc.1**（web 与 desktop）构建；不再支持 0.3.x 及更早版本。0.4 把 `inputTriggers` 服务迁到新包 `@deepseek-ai/dsh-client-input-trigger`（客户端启动图现在指向这个包）、给 `createDrafts` 增加了必填的 `uploadImages` 参数，并调整了 userText 规则优先级；浏览器半已逐项适配。对话卡片本来就用 `width: 100%` 自定宽度，不依赖 0.4 在消息列里重置的两个 Conversation 宽度变量。
 - 仅 Web UI（`dsh.client.platform: "web"`）：chip、chip 带、附件上传都在浏览器半；宿主半只要 bundle loader 能跑就行。
 - 不修改也不替换任何 stock 包。只用公开扩展点：`inputTriggers` source、`conversation.input.overlay` 槽位、设置卡的 `plugins.bundle.config` 槽位、既有附件上传，以及 `agent/inbox/inserted` / `agent/pre-step` 会话事件。
 
@@ -117,7 +117,7 @@ dsh plugin --profile web add github:winditer/dsh-paste-spill
 
 ```sh
 npm install            # 唯一的开发依赖：@deepseek-ai/schemastery，供 Config schema 测试用
-node --test            # 139 个测试：宿主半 24（helpers 7 + plugin 13 + config 4）、浏览器半 115
+node --test            # 146 个测试：宿主半 24（helpers 7 + plugin 13 + config 4）、manifest 4、浏览器半 118
 ```
 
 - 插件包**就是**仓库根目录——市场的 `dsh.bundle` 检查读的就是根 `package.json`。

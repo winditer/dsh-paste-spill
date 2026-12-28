@@ -72,9 +72,10 @@ ctx.effect(() => inputTriggers.registerSource(source), "...");
 2. **粘贴属于哪个会话，只有 DOM 知道。** `paste` / `beforeinput` 事件不带会话 id，而
    `sessions.list.current` 只是个**选中态**（可能正指着别的对话）。rail（始终挂载，空的时候
    带 `data-empty` 且 `display:none`）在自己的 layout effect 里给 `[data-composer-card]`
-   写 `data-dshps-session`；observer 从事件目标的卡片上读回会话 id 再 `inbox.record(text, source, sessionId)`，
-   watcher 也 `inbox.take(sessionId)`。否则两个 composer 同时活着时，刚离开那个对话的粘贴会被
-   别的会话"认领"——真正收到粘贴的对话反而没有测量值。
+   写 `data-dshps-session`；DSH 0.4 的 stock 也在同一张卡上写 `data-composer-session`，
+   所以 observer 先读自己的标记、没有再读 stock 的，从事件目标的卡片上读回会话 id 再
+   `inbox.record(text, source, sessionId)`，watcher 也 `inbox.take(sessionId)`。否则两个
+   composer 同时活着时，刚离开那个对话的粘贴会被别的会话"认领"——真正收到粘贴的对话反而没有测量值。
 3. **stock 在 composer 忙的时候会拒绝插入 chip。** `insertReference` 的门是
    `phase !== "plain" && phase !== "claimed"`：前一条消息还在飞、或还在等审批
    （`submitting` / `adjudicating`）时，插入**一定**被拒。忙闲是**按会话**的，所以看起来
@@ -282,7 +283,7 @@ rm ~/.dsh/profiles/desktop/node_modules/dsh-paste-spill
 ## 测试
 
 ```bash
-cd dsh-paste-spill && npm install && node --test    # 136 个测试：宿主半 21 + 浏览器半 115
+cd dsh-paste-spill && npm install && node --test    # 146 个测试：宿主半 24（helpers 7 + plugin 13 + config 4）+ manifest 4 + 浏览器半 118
 ```
 
 ## 证据工具（没有 console / CDP 时怎么读真机状态）
@@ -316,7 +317,7 @@ node scripts/read-session.mjs ~/.dsh/sessions/<workspace>/session-<id> --users
 
 判定是"正面证据才算数据"：行长 >100、含 `{}[]<>;=`、`=>`/`->`、缩进 ≥2、`#`/`//`/`/*`/diff 记号、以 `[(`/引号/数字/时间戳开头 → 数据行。猜错的代价只有一行等宽文字，不会丢内容（被剥的行照样渲染，只是留在卡外）。
 
-规则 `order: 20` 排在 stock 的 `@` 规则（30）与空白规则（1e3+）之前：长段里的 `@路径` 会留在卡片内，不再单独出 chip——这是有意的取舍。
+规则 `order: 5` 排在 stock 的会话引用规则（10）、`@plugin` 引用规则（20）与空白规则（1e3+）之前：同一位置只保留 order 最小的一条（并列时按 id），所以长段里的 `@路径`、以及开头像会话引用的文本都会留在卡片内，不会把整段切开——这是有意的取舍。
 
 ### 为什么 gate 在 `interactive`
 
@@ -339,6 +340,18 @@ node scripts/read-session.mjs ~/.dsh/sessions/<workspace>/session-<id> --users
 - **非法组合的处理分两层**：设置页在保存前拒绝（`spill <= fold` 禁用保存并提示），`normalizeThresholds` 只对手改配置兜底（`spill = fold + 1`）并写 `diag`。两层职责不同，别把 UI 该拦的事交给 clamp。
 
 设置卡注册在 `plugins.bundle.config`（设置 → 插件 → 本插件的 bundle 页 → 一张卡），key 就是 profile 里的 bundle 名 `dsh-paste-spill`；dsh 0.3 起 `settings.plugins.tab` 与其所在的「内置插件」分区已被删除（升级指南 v0.2.2-rc.3）。卡片由 `configForms` 的镜像订阅驱动；只有命名空间真的被服务时才注册，所以没配设置域的部署看不到任何痕迹。
+
+## DSH 0.4.0-rc.1 适配（0.6.0）
+
+0.4.0-rc.1 拒绝 0.5.0 的 `engines.dsh: ^0.3.0-rc.1`。逐项对照升级指南与 0.4.0-rc.1 的包源码后，需要改的是下面几处：
+
+- **engines.dsh**：改为 `^0.4.0-rc.1`。必须带 prerelease 后缀；裸 `^0.4.0` 会拒绝 rc。
+- **inputTriggers 的提供方换包**：`@deepseek-ai/dsh-client-ui-input-trigger` 在 0.4 只负责候选菜单，服务本身迁到 `@deepseek-ai/dsh-client-input-trigger`，服务名仍是 `ctx.inputTriggers`（升级指南 v0.4.0-alpha.2）。`package.json` 的 `dsh.client.inject` 改指向新包；`exports.inject` 里的 `inputTriggers` 不变，折叠 chip 的 codec 仍在这个服务上注册。新服务只校验 `(trigger, name)` 唯一，`trigger: "\x00"` 的隐藏源仍被接受，`serializeReference` 仍按 source 名找到它。
+- **附件上传参数**：`conversation.createDrafts(sessionId, files, uploadImages)` 在 0.4 增加第三个参数；合成文件总是 `text/plain`，上传路径显式传入 `false`。
+- **正文卡片优先级与宽度**：0.4 的 userText 规则里会话引用是 10、插件引用是 20，paste 规则从 20 调到 5 以保住同起点优先。正文列现在会重置 `--dsh-chat-content-width` 和 `--dsh-composer-card-max-width`（升级指南 v0.4.0-alpha.2）；`.dshps-card` 只用 `width:100%`，本来就不读这两个变量，无需迁移。
+- **会话归属**：stock 的 `[data-composer-card]` 现在自带 `data-composer-session`，observer 在自己的 `data-dshps-session` 缺失时回退读它。
+
+宿主半无需改代码：`agent/inbox/inserted` / `agent/pre-step` 仍由 agent 作用域分发器注入 `agent`，`ctx.agents.turnBoundaryOf(session)`、`deliverables/presented` 的 `{turn, callId, files:[{path,description}]}`，以及设置页的 `plugins.bundle.config` + `configForms` 快照形状在 0.4.0-rc.1 保持不变。Cordis 的 `EventOptions` 变更也不影响本插件：没有在 `ctx.on/once` 第三参传布尔值。
 
 ## 设计文档与计划
 
